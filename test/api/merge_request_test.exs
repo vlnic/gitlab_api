@@ -79,6 +79,37 @@ defmodule GitlabApi.MergeRequestTest do
       assert_request(:get, "/api/v4/merge_requests", %{"wip" => "no"})
     end
 
+    test "sends datetime bounds and returns pagination headers on request" do
+      response = [%{"id" => 56}]
+      headers = [{"x-next-page", "2"}]
+      client_stub({:ok, 200, Jason.encode!(response), headers})
+
+      params = %{
+        created_after: ~U[2026-11-01 12:30:00Z],
+        created_before: "2026-11-06T12:30:00+03:00"
+      }
+
+      assert GitlabApi.MergeRequest.list(params, with_headers: true, receive_timeout: 5000) ==
+               {:ok, %{body: response, headers: headers}}
+
+      assert_request(
+        :get,
+        "/api/v4/merge_requests",
+        %{
+          "created_after" => "2026-11-01T12:30:00Z",
+          "created_before" => "2026-11-06T12:30:00+03:00"
+        },
+        receive_timeout: 5000
+      )
+    end
+
+    test "rejects invalid creation bounds before sending a request" do
+      assert GitlabApi.MergeRequest.list(%{
+               created_after: "2026-02-30T12:30:00Z",
+               created_before: "invalid"
+             }) == {:error, %{created_after: :invalid, created_before: :invalid}}
+    end
+
     test "encodes array filters as repeated query parameters" do
       client_stub({:ok, 200, "[]", []})
 
