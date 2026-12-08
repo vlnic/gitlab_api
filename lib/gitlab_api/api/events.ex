@@ -1,4 +1,9 @@
 defmodule GitlabApi.Events do
+  @moduledoc """
+  Lists user events. Pass `with_headers: true` to `user_events/2` to read
+  pagination headers from `{:ok, %{body: events, headers: headers}}`.
+  """
+
   use GitlabApi.API
 
   alias Construct.Types.Enum

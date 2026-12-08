@@ -25,17 +25,21 @@ defmodule GitlabApi.HTTP do
       :params,
       :resp_body,
       :resp_headers,
+      :with_headers,
       :status,
       :error
     ]
   end
 
   def request(method, path, params, opts) do
+    {with_headers, opts} = Keyword.pop(opts, :with_headers, false)
+
     %State{
       method: method,
       path: path,
       params: filter_params(params),
       opts: opts,
+      with_headers: with_headers,
       req_headers: []
     }
     |> prepare_path()
@@ -65,18 +69,21 @@ defmodule GitlabApi.HTTP do
     end
   end
 
-  defp process_response(%State{status: code, resp_body: body}) when code in 200..299 do
-    case Jason.decode(body) do
-      {:ok, parsed} -> {:ok, parsed}
-      {:error, _reason} -> {:ok, body}
+  defp process_response(%State{status: code} = state) when code in 200..299 do
+    body = decode_body(state.resp_body)
+
+    if state.with_headers do
+      {:ok, %{body: body, headers: state.resp_headers}}
+    else
+      {:ok, body}
     end
   end
 
+  defp process_response(%State{status: 401}), do: {:error, %{reason: :unauthenticate}}
+  defp process_response(%State{status: 403}), do: {:error, %{reason: :forbidden}}
+
   defp process_response(%State{status: code, resp_body: body}) when code in 400..499 do
-    case Jason.decode(body) do
-      {:ok, map} -> {:error, %{reason: map}}
-      {:error, _reason} -> {:error, %{reason: body}}
-    end
+    {:error, %{reason: decode_body(body)}}
   end
 
   defp process_response(%State{status: code}) when code in 500..599 do
@@ -86,6 +93,13 @@ defmodule GitlabApi.HTTP do
   defp process_response(%State{error: error}) do
     Logger.error("GitLab HTTP request failed: transport_error")
     {:error, %{reason: error}}
+  end
+
+  defp decode_body(body) do
+    case Jason.decode(body) do
+      {:ok, decoded} -> decoded
+      {:error, _reason} -> body
+    end
   end
 
   defp build_request_headers(%State{opts: opts, req_headers: headers} = state) do

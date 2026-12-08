@@ -1,8 +1,15 @@
 defmodule GitlabApi.MergeRequest do
+  @moduledoc """
+  Lists merge requests. Pass `with_headers: true` to `list/2` to read
+  pagination headers from `{:ok, %{body: merge_requests, headers: headers}}`.
+  The `created_after` and `created_before` filters accept dates and datetimes.
+  """
+
   use GitlabApi.API
 
   alias Construct.Types.Enum, as: EnumType
   alias GitlabApi.Types.ISODate
+  alias GitlabApi.Types.ISODateOrDateTime
 
   ## https://docs.gitlab.com/api/merge_requests/#list-merge-requests
 
@@ -13,8 +20,8 @@ defmodule GitlabApi.MergeRequest do
       assignee_id: {:integer, default: nil},
       approver_ids: {{:array, :integer}, default: nil},
       author_username: {:string, default: nil},
-      created_after: {ISODate, default: nil},
-      created_before: {ISODate, default: nil},
+      created_after: {ISODateOrDateTime, default: nil},
+      created_before: {ISODateOrDateTime, default: nil},
       deployed_after: {ISODate, default: nil},
       deployed_before: {ISODate, default: nil},
       environment: {:string, default: nil},

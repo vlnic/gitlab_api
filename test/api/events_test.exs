@@ -37,6 +37,16 @@ defmodule GitlabApi.EventsTest do
       assert_request(:get, "/api/v4/users/123/events")
     end
 
+    test "returns pagination headers even for an empty events page" do
+      headers = [{"link", ~s(<http://localhost/api/v4/users/123/events?page=2>; rel="next")}]
+      client_stub({:ok, 200, "[]", headers})
+
+      assert GitlabApi.Events.user_events(%{user_id: 123}, with_headers: true) ==
+               {:ok, %{body: [], headers: headers}}
+
+      assert_request(:get, "/api/v4/users/123/events")
+    end
+
     test "rejects missing user and invalid dates without sending a request" do
       assert GitlabApi.Events.user_events() == {:error, %{user_id: :missing}}
 
